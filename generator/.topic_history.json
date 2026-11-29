@@ -163,7 +163,8 @@
     "Spring Data JPA vs MyBatis: Which One Should You Choose?",
     "Database Migration with Flyway: Version Control for Your Schema",
     "Redis for Caching in Spring Boot: A Complete Guide",
-    "Working with MongoDB in Spring Boot: A Developer's Guide"
+    "Working with MongoDB in Spring Boot: A Developer's Guide",
+    "Elasticsearch for Full-Text Search in Java Applications"
   ],
   "post_dates": []
 }
