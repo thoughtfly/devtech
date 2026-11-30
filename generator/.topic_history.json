@@ -164,7 +164,8 @@
     "Database Migration with Flyway: Version Control for Your Schema",
     "Redis for Caching in Spring Boot: A Complete Guide",
     "Working with MongoDB in Spring Boot: A Developer's Guide",
-    "Elasticsearch for Full-Text Search in Java Applications"
+    "Elasticsearch for Full-Text Search in Java Applications",
+    "Database Replication: Master-Slave vs Multi-Master"
   ],
   "post_dates": []
 }
