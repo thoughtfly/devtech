@@ -165,7 +165,8 @@
     "Redis for Caching in Spring Boot: A Complete Guide",
     "Working with MongoDB in Spring Boot: A Developer's Guide",
     "Elasticsearch for Full-Text Search in Java Applications",
-    "Database Replication: Master-Slave vs Multi-Master"
+    "Database Replication: Master-Slave vs Multi-Master",
+    "Introduction to Apache Kafka for Java Developers"
   ],
   "post_dates": []
 }
