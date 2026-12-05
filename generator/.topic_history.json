@@ -168,7 +168,8 @@
     "Database Replication: Master-Slave vs Multi-Master",
     "Introduction to Apache Kafka for Java Developers",
     "PostgreSQL Index Types: B-Tree, GIN, BRIN Explained",
-    "Change Data Capture with Debezium and Kafka"
+    "Change Data Capture with Debezium and Kafka",
+    "Time-Series Data with PostgreSQL and TimescaleDB"
   ],
   "post_dates": []
 }
