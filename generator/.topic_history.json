@@ -169,7 +169,8 @@
     "Introduction to Apache Kafka for Java Developers",
     "PostgreSQL Index Types: B-Tree, GIN, BRIN Explained",
     "Change Data Capture with Debezium and Kafka",
-    "Time-Series Data with PostgreSQL and TimescaleDB"
+    "Time-Series Data with PostgreSQL and TimescaleDB",
+    "Database Deadlocks: Causes, Detection, and Prevention"
   ],
   "post_dates": []
 }
