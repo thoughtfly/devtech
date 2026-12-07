@@ -170,7 +170,8 @@
     "PostgreSQL Index Types: B-Tree, GIN, BRIN Explained",
     "Change Data Capture with Debezium and Kafka",
     "Time-Series Data with PostgreSQL and TimescaleDB",
-    "Database Deadlocks: Causes, Detection, and Prevention"
+    "Database Deadlocks: Causes, Detection, and Prevention",
+    "JSONB in PostgreSQL: When to Use Document Storage"
   ],
   "post_dates": []
 }
