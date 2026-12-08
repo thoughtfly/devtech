@@ -171,7 +171,8 @@
     "Change Data Capture with Debezium and Kafka",
     "Time-Series Data with PostgreSQL and TimescaleDB",
     "Database Deadlocks: Causes, Detection, and Prevention",
-    "JSONB in PostgreSQL: When to Use Document Storage"
+    "JSONB in PostgreSQL: When to Use Document Storage",
+    "Partitioning Large Tables in MySQL and PostgreSQL"
   ],
   "post_dates": []
 }
