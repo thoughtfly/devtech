@@ -173,7 +173,8 @@
     "Database Deadlocks: Causes, Detection, and Prevention",
     "JSONB in PostgreSQL: When to Use Document Storage",
     "Partitioning Large Tables in MySQL and PostgreSQL",
-    "Database Backup Strategies: PITR and Beyond"
+    "Database Backup Strategies: PITR and Beyond",
+    "Database Connection Pooling with HikariCP Internals"
   ],
   "post_dates": []
 }
