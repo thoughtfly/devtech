@@ -174,7 +174,8 @@
     "JSONB in PostgreSQL: When to Use Document Storage",
     "Partitioning Large Tables in MySQL and PostgreSQL",
     "Database Backup Strategies: PITR and Beyond",
-    "Database Connection Pooling with HikariCP Internals"
+    "Database Connection Pooling with HikariCP Internals",
+    "Clean Code in Java: Principles Every Developer Should Know"
   ],
   "post_dates": []
 }
