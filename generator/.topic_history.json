@@ -175,7 +175,8 @@
     "Partitioning Large Tables in MySQL and PostgreSQL",
     "Database Backup Strategies: PITR and Beyond",
     "Database Connection Pooling with HikariCP Internals",
-    "Clean Code in Java: Principles Every Developer Should Know"
+    "Clean Code in Java: Principles Every Developer Should Know",
+    "Effective Code Review: A Guide for Backend Engineers"
   ],
   "post_dates": []
 }
