@@ -178,7 +178,8 @@
     "Clean Code in Java: Principles Every Developer Should Know",
     "Effective Code Review: A Guide for Backend Engineers",
     "Logging Best Practices for Spring Boot Applications",
-    "Exception Handling Patterns in Java: Checked vs Unchecked"
+    "Exception Handling Patterns in Java: Checked vs Unchecked",
+    "API Versioning Strategies for RESTful Services"
   ],
   "post_dates": []
 }
