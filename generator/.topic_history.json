@@ -179,7 +179,8 @@
     "Effective Code Review: A Guide for Backend Engineers",
     "Logging Best Practices for Spring Boot Applications",
     "Exception Handling Patterns in Java: Checked vs Unchecked",
-    "API Versioning Strategies for RESTful Services"
+    "API Versioning Strategies for RESTful Services",
+    "Secrets Management for Java Applications: Vault, AWS Secrets Manager"
   ],
   "post_dates": []
 }
