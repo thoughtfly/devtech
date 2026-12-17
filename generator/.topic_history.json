@@ -180,7 +180,8 @@
     "Logging Best Practices for Spring Boot Applications",
     "Exception Handling Patterns in Java: Checked vs Unchecked",
     "API Versioning Strategies for RESTful Services",
-    "Secrets Management for Java Applications: Vault, AWS Secrets Manager"
+    "Secrets Management for Java Applications: Vault, AWS Secrets Manager",
+    "Building Developer Documentation with AsciiDoc and Spring REST Docs"
   ],
   "post_dates": []
 }
