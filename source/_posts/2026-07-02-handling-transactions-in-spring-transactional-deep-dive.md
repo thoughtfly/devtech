@@ -1,10 +1,10 @@
 ---
 title: "Handling Transactions in Spring: @Transactional Deep Dive"
 date: 2026-07-02
-tags: [Spring, Transactions, @Transactional, Java, Database]
-categories: [Java]
+tags: ["Spring", "Transactions", "@Transactional", "Java", "Database"]
+categories: ["Java"]
 cover:
-description: Master Spring's @Transactional annotation with this deep dive. Learn propagation, isolation levels, rollback rules, and common pitfalls with practical code e...
+description: "Master Spring's @Transactional annotation with this deep dive. Learn propagation, isolation levels, rollback rules, and common pitfalls with practical code examples..."
 ---
 
 # Handling Transactions in Spring: @Transactional Deep Dive

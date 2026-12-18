@@ -902,9 +902,16 @@ def save_post(post_data, topic, dry_run=False):
     filename = f"{date_str}-{slug}.md"
     filepath = POSTS_DIR / filename
 
-    # Build frontmatter
-    tags_str = ", ".join(post_data.get("tags", ["tech"]))
-    cats_str = ", ".join(post_data.get("categories", ["Uncategorized"]))
+    # Build frontmatter.
+    # JSON double-quoted strings are valid YAML scalars AND escape the
+    # characters that broke 7 legacy posts: ": " inside descriptions,
+    # "@"-prefixed tags (@Transactional/@Scheduled), embedded quotes and
+    # newlines. Always encode every scalar through yq() — never splice raw.
+    def yq(value):
+        return json.dumps(str(value), ensure_ascii=False)
+
+    tags_str = ", ".join(yq(t) for t in post_data.get("tags", ["tech"]))
+    cats_str = ", ".join(yq(c) for c in post_data.get("categories", ["Uncategorized"]))
 
     # Use AI-generated SEO description, fallback to title
     seo_desc = post_data.get("desc", "").strip() or post_data["title"]
@@ -916,12 +923,12 @@ def save_post(post_data, topic, dry_run=False):
     cover_url = fetch_cover_image(topic, slug)
 
     frontmatter = f"""---
-title: "{post_data['title']}"
+title: {yq(post_data['title'])}
 date: {date_str}
 tags: [{tags_str}]
 categories: [{cats_str}]
-cover: "{cover_url}"
-description: {seo_desc}
+cover: {yq(cover_url)}
+description: {yq(seo_desc)}
 ---
 """
 

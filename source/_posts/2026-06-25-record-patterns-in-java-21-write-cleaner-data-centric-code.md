@@ -1,17 +1,10 @@
 ---
 title: "Record Patterns in Java 21: Write Cleaner Data-Centric Code"
 date: 2026-06-25
-tags: [Java 21, Record Patterns, Pattern Matching, Java Features]
-categories: [Java]
-cover:
-description: Record Patterns in Java 21: Write Cleaner Data-Centric Code
----
-
----
-title: "Record Patterns in Java 21: Write Cleaner Data-Centric Code"
-date: 2024-01-15
 tags: ["Java 21", "Record Patterns", "Pattern Matching", "Java Features"]
 categories: ["Java"]
+cover:
+description: "Record Patterns in Java 21: Write Cleaner Data-Centric Code"
 ---
 
 Java 21 introduced a game-changing feature for developers working with data-centric code: **Record Patterns**. Combined with pattern matching for `switch`, this feature lets you destructure records directly in conditional logic, eliminating boilerplate and making your intentions crystal clear.

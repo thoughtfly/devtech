@@ -1,10 +1,10 @@
 ---
 title: "Distributed Caching with Redis: Patterns and Anti-Patterns"
 date: 2026-07-29
-tags: [Redis, Distributed Caching, Java, Performance, System Design]
-categories: [Java]
+tags: ["Redis", "Distributed Caching", "Java", "Performance", "System Design"]
+categories: ["Java"]
 cover:
-description: Master distributed caching with Redis: explore proven patterns like cache-aside and read-through, and avoid common anti-patterns that kill performance and re...
+description: "Master distributed caching with Redis: explore proven patterns like cache-aside and read-through, and avoid common anti-patterns that kill performance and reliability."
 ---
 
 # Distributed Caching with Redis: Patterns and Anti-Patterns

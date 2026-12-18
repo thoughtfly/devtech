@@ -1,10 +1,10 @@
 ---
 title: "Spring Scheduled Tasks: Mastering @Scheduled and @Async Patterns"
 date: 2026-08-06
-tags: [Spring, Scheduled Tasks, @Scheduled, @Async, Java, Concurrency]
-categories: [Java, Spring]
+tags: ["Spring", "Scheduled Tasks", "@Scheduled", "@Async", "Java", "Concurrency"]
+categories: ["Java", "Spring"]
 cover: "https://images.unsplash.com/photo-1634634465913-5bb5600942f2?w=1200&q=80&fit=crop&fm=webp"
-description: Learn how to implement robust scheduled tasks in Spring using @Scheduled and @Async. Explore fixed rate, cron, custom thread pools, error handling, and best...
+description: "Learn how to implement robust scheduled tasks in Spring using @Scheduled and @Async. Explore fixed rate, cron, custom thread pools, error handling, and best practices."
 ---
 
 ## Introduction

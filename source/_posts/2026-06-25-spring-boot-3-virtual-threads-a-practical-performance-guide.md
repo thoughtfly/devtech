@@ -1,17 +1,10 @@
 ---
 title: "Spring Boot 3 Virtual Threads: A Practical Performance Guide"
 date: 2026-06-25
-tags: [Spring Boot, Virtual Threads, Java 21, Performance, Concurrency]
-categories: [Java]
+tags: ["Spring Boot", "Virtual Threads", "Java 21", "Performance", "Concurrency"]
+categories: ["Java"]
 cover:
-description: Spring Boot 3 Virtual Threads: A Practical Performance Guide
----
-
----
-title: Spring Boot 3 Virtual Threads: A Practical Performance Guide
-date: 2025-03-15
-tags: [Spring Boot, Virtual Threads, Java 21, Performance, Concurrency]
-categories: [Java]
+description: "Spring Boot 3 Virtual Threads: A Practical Performance Guide"
 ---
 
 # Spring Boot 3 Virtual Threads: A Practical Performance Guide

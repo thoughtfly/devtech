@@ -1,10 +1,10 @@
 ---
 title: "API Gateway Patterns: Rate Limiting, Caching, and Authentication"
 date: 2026-07-21
-tags: [API Gateway, Microservices, Rate Limiting, Caching, Authentication, Spring Cloud Gateway]
-categories: [Java]
+tags: ["API Gateway", "Microservices", "Rate Limiting", "Caching", "Authentication", "Spring Cloud Gateway"]
+categories: ["Java"]
 cover:
-description: Explore essential API gateway patterns: rate limiting, caching, and authentication. Learn implementation strategies with practical code examples to build sca...
+description: "Explore essential API gateway patterns: rate limiting, caching, and authentication. Learn implementation strategies with practical code examples to build scalable services."
 ---
 
 # API Gateway Patterns: Rate Limiting, Caching, and Authentication
