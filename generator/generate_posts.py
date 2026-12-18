@@ -16,6 +16,7 @@ import sys
 import json
 import argparse
 import hashlib
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -30,7 +31,9 @@ import requests
 # AGNES_API_KEY (value = the Agnes API key).
 AGNES_API_KEY = os.environ.get("AGNES_API_KEY", "")
 AGNES_API_URL = "https://api.agnes-ai.cn/v1/chat/completions"
-AGNES_MODEL = "agnes-2.0-flash"
+# 2026-12-18: agnes-2.0-flash 服务端 500 get_channel_failed
+# 定价页确认当前唯一免费文本模型为 agnes-3.0-flash（输入/输出均 ¥0，default 用户）
+AGNES_MODEL = os.environ.get("AGNES_MODEL", "agnes-3.0-flash")
 
 # Cover image (v1): Unsplash official API. Falls back to Picsum if no key / API fails.
 UNSPLASH_ACCESS_KEY = os.environ.get("UNSPLASH_ACCESS_KEY", "")
@@ -44,6 +47,34 @@ POSTS_DIR = BLOG_ROOT / "source" / "_posts"
 
 # Post history tracker - avoids duplicate topics
 HISTORY_FILE = BLOG_ROOT / "generator" / ".topic_history.json"
+
+# ============================================================
+# Free model discovery (2026-12-18)
+# 主模型返回 500 / get_channel_failed 时，实时查 Agnes 定价页拿最新免费文本模型
+# 缓存 7 天；抓取失败则回退内置清单，绝不因查模型而中断写稿
+# ============================================================
+PRICING_URL = "https://www.agnes-ai.cn/zh-Hans/docs/pricing.md"
+MODEL_CACHE_FILE = BLOG_ROOT / "generator" / ".free_models.json"
+MODEL_CACHE_TTL = 7 * 24 * 3600  # seconds
+DEFAULT_FREE_MODELS = ["agnes-3.0-flash"]  # 2026-12-18 定价页核实的免费文本模型
+
+# 话题自动扩充用：seed × angle 组合生成，纯离线、不依赖 API
+EXPANSION_SEEDS = [
+    "Spring Boot 4", "Java 25", "Virtual Threads", "GraalVM Native Image",
+    "Spring AI", "LangChain4j", "RAG Pipeline", "Vector Database",
+    "Kafka Streams", "gRPC", "R2DBC", "Kubernetes Operator", "Terraform",
+    "Redis Caching", "PostgreSQL Tuning", "Elasticsearch", "OpenTelemetry",
+    "Resilience4j", "JVM Tuning", "Spring Security", "OAuth2", "MapStruct",
+    "JUnit 6", "Testcontainers", "Docker Multi-stage Build", "GitHub Actions CI",
+    "Observability", "Circuit Breaker", "Event Sourcing", "CQRS",
+    "Rate Limiting", "Distributed Tracing", "Zero Trust", "Secrets Management",
+]
+EXPANSION_ANGLES = [
+    "A Practical Guide", "Production Checklist", "Common Pitfalls",
+    "Performance Tuning", "Best Practices", "Migration Guide",
+    "For Backend Engineers", "With Code Examples", "Architecture Patterns",
+]
+LOW_TOPIC_THRESHOLD = 10  # 库存低于此值自动扩充
 
 # ============================================================
 # SEO-Optimized Topic Bank
@@ -415,6 +446,76 @@ def slugify(title):
     return slug
 
 
+def _parse_free_models(md_text):
+    """Parse free text models from the pricing Markdown table.
+
+    A model is free when its row in the text-model table shows ¥0 (either
+    as a price or as the literal '免费') in the 天使用户体验价 column.
+    """
+    # Only look at the 文本模型 section, stop at the next top-level heading
+    m = re.search(r"## 文本模型(.*?)(?=\n## |\Z)", md_text, re.S)
+    section = m.group(1) if m else md_text
+
+    found = []
+    # Each model starts at a rowSpan cell containing `model-id`
+    starts = list(re.finditer(r'rowSpan="\d+">`(agnes-[\w.\-]+)`', section))
+    for i, sm in enumerate(starts):
+        end = starts[i + 1].start() if i + 1 < len(starts) else len(section)
+        block = section[sm.start():end]
+        model = sm.group(1)
+        # Free = ¥0 or 免费 appears in this model's price block
+        if re.search(r"¥0\s*/\s*M|免费|`¥0`", block) and model not in found:
+            found.append(model)
+    return found
+
+
+def get_free_models(force_refresh=False):
+    """Fetch latest free text models from Agnes pricing page.
+
+    Order: fresh HTTP fetch -> local cache (7d TTL) -> built-in defaults.
+    Never raises: model discovery must not block post generation.
+    """
+    now = time.time()
+
+    # Serve cache if still fresh and no refresh requested
+    if not force_refresh and MODEL_CACHE_FILE.exists():
+        try:
+            cached = json.loads(MODEL_CACHE_FILE.read_text(encoding="utf-8"))
+            if now - cached.get("fetched_at", 0) < MODEL_CACHE_TTL and cached.get("models"):
+                return cached["models"]
+        except Exception as e:
+            print(f"[WARN] Read model cache failed: {e}")
+
+    # Live fetch
+    try:
+        resp = requests.get(PRICING_URL, timeout=20)
+        resp.raise_for_status()
+        models = _parse_free_models(resp.text)
+        if models:
+            MODEL_CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
+            MODEL_CACHE_FILE.write_text(
+                json.dumps({"fetched_at": now, "models": models}, ensure_ascii=False, indent=2),
+                encoding="utf-8")
+            print(f"[OK] Free text models from pricing: {models}")
+            return models
+        print("[WARN] No free text model parsed from pricing page")
+    except Exception as e:
+        print(f"[WARN] Fetch pricing page failed: {e}")
+
+    # Stale cache fallback
+    if MODEL_CACHE_FILE.exists():
+        try:
+            cached = json.loads(MODEL_CACHE_FILE.read_text(encoding="utf-8"))
+            if cached.get("models"):
+                print(f"[INFO] Using cached free models: {cached['models']}")
+                return cached["models"]
+        except Exception:
+            pass
+
+    print(f"[INFO] Using built-in free models: {DEFAULT_FREE_MODELS}")
+    return list(DEFAULT_FREE_MODELS)
+
+
 def load_topic_history():
     """Load previously used topics to avoid duplicates."""
     if HISTORY_FILE.exists():
@@ -431,17 +532,36 @@ def save_topic_history(history):
 
 
 def get_next_topic(history):
-    """Pick a topic that hasn't been used recently."""
+    """Pick an unused topic. Auto-expand supply when running low.
+
+    NOTE: does NOT mark the topic as used. main() marks it only after the
+    post is successfully saved, so a failed API call never burns a topic.
+    """
     used_set = set(history["used_topics"])
     available = [t for t in TOPICS if t not in used_set]
 
+    # Auto-expand when supply runs low. Expansion is deterministic
+    # (seed x angle), so cross-run dedup via used_topics still works.
+    if len(available) < LOW_TOPIC_THRESHOLD:
+        existing = set(TOPICS)
+        added = 0
+        for seed in EXPANSION_SEEDS:
+            for angle in EXPANSION_ANGLES:
+                candidate = f"{seed}: {angle}"
+                if candidate not in existing:
+                    TOPICS.append(candidate)
+                    existing.add(candidate)
+                    added += 1
+        if added:
+            print(f"[OK] Low topic supply ({len(available)}), auto-expanded by {added}")
+        available = [t for t in TOPICS if t not in used_set]
+
     if not available:
-        # All topics used - reset
+        # Everything used - reset to start a fresh cycle
         history["used_topics"] = []
         available = TOPICS[:]
 
     topic = available[0]
-    history["used_topics"].append(topic)
     return topic, history
 
 
@@ -478,7 +598,23 @@ IMPORTANT: The JSON must be strictly valid and parseable. Inside string values, 
 
     session = requests.Session()
 
-    for attempt in range(1, max_retries + 1):
+    # Model candidates: primary first; on 500 model-unavailable we append
+    # the freshest free models from the pricing page and rotate through them.
+    models = [AGNES_MODEL]
+    tried = set()
+    model_unavailable = False  # True when server says model/channel unavailable
+
+    # Each candidate gets up to max_retries attempts; cap total to avoid loops.
+    max_total = max_retries * (len(models) + 4)
+    attempts = 0
+
+    while attempts < max_total:
+        # Pick first untried model, else fall back to primary for a final retry
+        model = next((m for m in models if m not in tried), models[0])
+        tried.add(model)
+        attempts += 1
+        print(f"[INFO] Using model {model} (attempt {attempts}/{max_total})")
+
         try:
             resp = session.post(
                 AGNES_API_URL,
@@ -487,7 +623,7 @@ IMPORTANT: The JSON must be strictly valid and parseable. Inside string values, 
                     "Content-Type": "application/json"
                 },
                 json={
-                    "model": AGNES_MODEL,
+                    "model": model,
                     "messages": [
                         {"role": "system", "content": system_prompt},
                         {"role": "user", "content": user_prompt}
@@ -499,10 +635,32 @@ IMPORTANT: The JSON must be strictly valid and parseable. Inside string values, 
             )
 
             if resp.status_code == 429:
-                wait = 2 ** attempt
-                print(f"[WARN] Rate limited (attempt {attempt}/{max_retries}), waiting {wait}s...")
-                import time
+                wait = 2 ** min(attempts, 5)
+                print(f"[WARN] Rate limited on {model}, waiting {wait}s...")
                 time.sleep(wait)
+                continue
+
+            # Server-side model/channel failure -> refresh free models and rotate
+            if resp.status_code >= 500:
+                body = resp.text[:300]
+                print(f"[WARN] Server error {resp.status_code} on model {model}: {body}")
+                if (
+                    "get_channel_failed" in body
+                    or "不可用" in body
+                    or "channel" in body.lower()
+                    or "model" in body.lower()
+                ):
+                    model_unavailable = True
+                    fresh = get_free_models(force_refresh=True)
+                    added = [m for m in fresh if m not in models]
+                    if added:
+                        print(f"[INFO] Switching to free models from pricing: {added}")
+                        models.extend(added)
+                    else:
+                        print("[WARN] No new free models available from pricing")
+                else:
+                    # Generic 5xx: transient, just wait and retry
+                    time.sleep(2 ** min(attempts, 5))
                 continue
 
             resp.raise_for_status()
@@ -512,22 +670,24 @@ IMPORTANT: The JSON must be strictly valid and parseable. Inside string values, 
             # Extract JSON from response (handle markdown code block wrapping)
             result = extract_json(raw)
             if result:
+                print(f"[OK] Post generated with model {model}")
                 return result
 
-            print(f"[WARN] Failed to parse JSON on attempt {attempt}/{max_retries}")
+            print(f"[WARN] Failed to parse JSON with model {model}")
 
         except requests.exceptions.Timeout:
-            print(f"[WARN] Timeout on attempt {attempt}/{max_retries}")
+            print(f"[WARN] Timeout with model {model}")
         except requests.exceptions.RequestException as e:
-            print(f"[WARN] API request failed on attempt {attempt}/{max_retries}: {e}")
+            print(f"[WARN] API request failed with model {model}: {e}")
 
-        if attempt < max_retries:
-            wait = 2 ** attempt
+        # Back off between attempts (unless we just did a model switch)
+        if attempts < max_total:
+            wait = 2 ** min(attempts, 5)
             print(f"  Retrying in {wait}s...")
-            import time
             time.sleep(wait)
 
-    print(f"[ERROR] All {max_retries} attempts failed for topic: {topic}")
+    reason = "model unavailable (500)" if model_unavailable else "retries exhausted"
+    print(f"[ERROR] All {attempts} attempts failed for topic: {topic} ({reason})")
     return None
 
 
@@ -741,13 +901,21 @@ def main():
 
         post_data = call_agnes(topic, AGNES_API_KEY)
         if not post_data:
-            print(f"[FAILED] Could not generate post for: {topic}")
+            print(f"[FAILED] Could not generate post for: {topic} - topic NOT consumed")
             continue
 
         filename = save_post(post_data, topic, dry_run=args.dry_run)
         generated.append(filename)
 
-    if not args.dry_run:
+        # Consume the topic ONLY after the post is actually saved.
+        # Failed API calls / parse errors leave the topic available for retry.
+        if not args.dry_run:
+            if topic not in history["used_topics"]:
+                history["used_topics"].append(topic)
+
+    # Only persist history if at least one post succeeded. This prevents a
+    # fully-failed run from writing an unchanged (or newly reset) history file.
+    if not args.dry_run and generated:
         save_topic_history(history)
 
     print(f"\n=== Done ===")
