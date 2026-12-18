@@ -107,7 +107,8 @@
     "Choosing Between SQL and NoSQL: A Decision Framework",
     "Designing Idempotency Keys for Safe Retries",
     "How to Build a REST API with Spring Boot 3 and Java 21",
-    "Spring Security 6: JWT Authentication from Scratch"
+    "Spring Security 6: JWT Authentication from Scratch",
+    "Spring Boot Testing: Unit Tests, Integration Tests, and Testcontainers"
   ],
   "post_dates": []
 }
