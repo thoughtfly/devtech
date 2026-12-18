@@ -33,7 +33,9 @@ AGNES_API_KEY = os.environ.get("AGNES_API_KEY", "")
 AGNES_API_URL = "https://api.agnes-ai.cn/v1/chat/completions"
 # 2026-12-18: agnes-2.0-flash 服务端 500 get_channel_failed
 # 定价页确认当前唯一免费文本模型为 agnes-3.0-flash（输入/输出均 ¥0，default 用户）
+# AGNES_MODEL 是 env 覆盖的基线；CURRENT_MODEL 是运行时生效模型，可被每日检查升级并持久化
 AGNES_MODEL = os.environ.get("AGNES_MODEL", "agnes-3.0-flash")
+CURRENT_MODEL = AGNES_MODEL
 
 # Cover image (v1): Unsplash official API. Falls back to Picsum if no key / API fails.
 UNSPLASH_ACCESS_KEY = os.environ.get("UNSPLASH_ACCESS_KEY", "")
@@ -49,13 +51,16 @@ POSTS_DIR = BLOG_ROOT / "source" / "_posts"
 HISTORY_FILE = BLOG_ROOT / "generator" / ".topic_history.json"
 
 # ============================================================
-# Free model discovery (2026-12-18)
-# 主模型返回 500 / get_channel_failed 时，实时查 Agnes 定价页拿最新免费文本模型
-# 缓存 7 天；抓取失败则回退内置清单，绝不因查模型而中断写稿
+# Free model discovery (2026-12-18, revised 2026-12-18)
+# 每天最多检查一次 Agnes 定价页：若有比当前更新的免费文本模型，
+# 先用真实请求测试接口可用，再切换并持久化到 .model_state.json。
+# 不再在 500 时实时切换（500 时服务端已失效，实时查询无意义）。
+# 抓取失败一律回退内置清单，绝不因查模型而中断写稿。
 # ============================================================
 PRICING_URL = "https://www.agnes-ai.cn/zh-Hans/docs/pricing.md"
 MODEL_CACHE_FILE = BLOG_ROOT / "generator" / ".free_models.json"
-MODEL_CACHE_TTL = 7 * 24 * 3600  # seconds
+MODEL_STATE_FILE = BLOG_ROOT / "generator" / ".model_state.json"
+MODEL_CACHE_TTL = 7 * 24 * 3600  # seconds (stale cache fallback only)
 DEFAULT_FREE_MODELS = ["agnes-3.0-flash"]  # 2026-12-18 定价页核实的免费文本模型
 
 # 话题自动扩充用：seed × angle 组合生成，纯离线、不依赖 API
@@ -516,6 +521,112 @@ def get_free_models(force_refresh=False):
     return list(DEFAULT_FREE_MODELS)
 
 
+def _model_version(model):
+    """Extract comparable version tuple from a model id.
+
+    agnes-3.0-flash -> (3, 0); agnes-2.5-pro -> (2, 5); no number -> (0, 0).
+    Only the numeric part is compared; flash/pro suffix is ignored.
+    """
+    m = re.search(r"(\d+)\.(\d+)", model)
+    if m:
+        return (int(m.group(1)), int(m.group(2)))
+    m = re.search(r"(\d+)", model)
+    return (int(m.group(1)), 0) if m else (0, 0)
+
+
+def load_model_state():
+    """Load persisted model state (current model + last daily check date)."""
+    if MODEL_STATE_FILE.exists():
+        try:
+            return json.loads(MODEL_STATE_FILE.read_text(encoding="utf-8"))
+        except Exception as e:
+            print(f"[WARN] Read model state failed: {e}")
+    return {}
+
+
+def save_model_state(state):
+    """Persist model state so upgrades survive across daily runs."""
+    try:
+        MODEL_STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        MODEL_STATE_FILE.write_text(
+            json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+    except Exception as e:
+        print(f"[WARN] Save model state failed: {e}")
+
+
+def test_model(model, api_key, timeout=30):
+    """Verify a model endpoint with a minimal real request before switching."""
+    try:
+        resp = requests.post(
+            AGNES_API_URL,
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            json={"model": model, "messages": [{"role": "user", "content": "Reply with OK"}],
+                  "max_tokens": 10},
+            timeout=timeout
+        )
+        if resp.status_code == 200:
+            data = resp.json()
+            content = data.get("choices", [{}])[0].get("message", {}).get("content", "")
+            if content:
+                print(f"[OK] Model {model} passed live test")
+                return True
+        print(f"[WARN] Model {model} test HTTP {resp.status_code}: {resp.text[:150]}")
+    except Exception as e:
+        print(f"[WARN] Model {model} test error: {e}")
+    return False
+
+
+def check_and_upgrade_model(api_key, skip_check=False):
+    """Daily model check: switch to a newer free model only after a live test passes.
+
+    - Runs at most once per calendar day (last_check_date in state file).
+    - Restores a previously persisted upgrade on every run.
+    - Fetches the freshest free-model list; only models with a higher version
+      than the current one are candidates, newest first.
+    - Each candidate must pass a real API test before it becomes current.
+    - Never raises; any failure keeps the current model and writing continues.
+    - skip_check=True restores the persisted model but does no network or disk
+      writes (used by --dry-run).
+    """
+    global CURRENT_MODEL
+    state = load_model_state()
+
+    # Restore a persisted upgrade from a previous run
+    persisted = state.get("current_model")
+    if persisted:
+        CURRENT_MODEL = persisted
+
+    if skip_check:
+        print(f"[INFO] Dry-run: model check skipped, using {CURRENT_MODEL}")
+        return CURRENT_MODEL
+
+    today = datetime.now().strftime("%Y-%m-%d")
+    if state.get("last_check_date") == today:
+        print(f"[INFO] Model check already done today ({today}), using {CURRENT_MODEL}")
+        return CURRENT_MODEL
+
+    print(f"[INFO] Daily model check: current={CURRENT_MODEL} (ver {_model_version(CURRENT_MODEL)})")
+    free = get_free_models(force_refresh=True)
+    cur_ver = _model_version(CURRENT_MODEL)
+    newer = [m for m in free if _model_version(m) > cur_ver]
+    newer.sort(key=_model_version, reverse=True)
+
+    if not newer:
+        print(f"[INFO] No newer free model than {CURRENT_MODEL}")
+    for m in newer:
+        print(f"[INFO] Testing newer free model: {m}")
+        if test_model(m, api_key):
+            print(f"[OK] Model upgraded: {CURRENT_MODEL} -> {m}")
+            CURRENT_MODEL = m
+            break
+        print(f"[WARN] Model {m} failed live test, skipping")
+
+    state["current_model"] = CURRENT_MODEL
+    state["last_check_date"] = today
+    save_model_state(state)
+    return CURRENT_MODEL
+
+
 def load_topic_history():
     """Load previously used topics to avoid duplicates."""
     if HISTORY_FILE.exists():
@@ -598,23 +709,14 @@ IMPORTANT: The JSON must be strictly valid and parseable. Inside string values, 
 
     session = requests.Session()
 
-    # Model candidates: primary first; on 500 model-unavailable we append
-    # the freshest free models from the pricing page and rotate through them.
-    models = [AGNES_MODEL]
-    tried = set()
-    model_unavailable = False  # True when server says model/channel unavailable
+    # Model is resolved once per day by check_and_upgrade_model() in main().
+    # A 500 means the server/channel is down; there is no point querying for a
+    # replacement inside the error path (the endpoint is failing). We simply
+    # retry with backoff and let the daily check handle model upgrades.
+    model = CURRENT_MODEL
 
-    # Each candidate gets up to max_retries attempts; cap total to avoid loops.
-    max_total = max_retries * (len(models) + 4)
-    attempts = 0
-
-    while attempts < max_total:
-        # Pick first untried model, else fall back to primary for a final retry
-        model = next((m for m in models if m not in tried), models[0])
-        tried.add(model)
-        attempts += 1
-        print(f"[INFO] Using model {model} (attempt {attempts}/{max_total})")
-
+    for attempt in range(1, max_retries + 1):
+        print(f"[INFO] Using model {model} (attempt {attempt}/{max_retries})")
         try:
             resp = session.post(
                 AGNES_API_URL,
@@ -635,32 +737,15 @@ IMPORTANT: The JSON must be strictly valid and parseable. Inside string values, 
             )
 
             if resp.status_code == 429:
-                wait = 2 ** min(attempts, 5)
-                print(f"[WARN] Rate limited on {model}, waiting {wait}s...")
+                wait = 2 ** attempt
+                print(f"[WARN] Rate limited (attempt {attempt}/{max_retries}), waiting {wait}s...")
                 time.sleep(wait)
                 continue
 
-            # Server-side model/channel failure -> refresh free models and rotate
             if resp.status_code >= 500:
-                body = resp.text[:300]
-                print(f"[WARN] Server error {resp.status_code} on model {model}: {body}")
-                if (
-                    "get_channel_failed" in body
-                    or "不可用" in body
-                    or "channel" in body.lower()
-                    or "model" in body.lower()
-                ):
-                    model_unavailable = True
-                    fresh = get_free_models(force_refresh=True)
-                    added = [m for m in fresh if m not in models]
-                    if added:
-                        print(f"[INFO] Switching to free models from pricing: {added}")
-                        models.extend(added)
-                    else:
-                        print("[WARN] No new free models available from pricing")
-                else:
-                    # Generic 5xx: transient, just wait and retry
-                    time.sleep(2 ** min(attempts, 5))
+                print(f"[WARN] Server error {resp.status_code} (attempt {attempt}/{max_retries}): {resp.text[:150]}")
+                if attempt < max_retries:
+                    time.sleep(2 ** attempt)
                 continue
 
             resp.raise_for_status()
@@ -673,21 +758,19 @@ IMPORTANT: The JSON must be strictly valid and parseable. Inside string values, 
                 print(f"[OK] Post generated with model {model}")
                 return result
 
-            print(f"[WARN] Failed to parse JSON with model {model}")
+            print(f"[WARN] Failed to parse JSON on attempt {attempt}/{max_retries}")
 
         except requests.exceptions.Timeout:
-            print(f"[WARN] Timeout with model {model}")
+            print(f"[WARN] Timeout on attempt {attempt}/{max_retries}")
         except requests.exceptions.RequestException as e:
-            print(f"[WARN] API request failed with model {model}: {e}")
+            print(f"[WARN] API request failed on attempt {attempt}/{max_retries}: {e}")
 
-        # Back off between attempts (unless we just did a model switch)
-        if attempts < max_total:
-            wait = 2 ** min(attempts, 5)
+        if attempt < max_retries:
+            wait = 2 ** attempt
             print(f"  Retrying in {wait}s...")
             time.sleep(wait)
 
-    reason = "model unavailable (500)" if model_unavailable else "retries exhausted"
-    print(f"[ERROR] All {attempts} attempts failed for topic: {topic} ({reason})")
+    print(f"[ERROR] All {max_retries} attempts failed for topic: {topic}")
     return None
 
 
@@ -883,6 +966,11 @@ def main():
     print(f"=== DevTech Blog Post Generator ===")
     print(f"Posts to generate: {args.count}")
     print(f"Posts directory: {POSTS_DIR}")
+    print()
+
+    # Resolve the active model once per day. Newer free models are adopted only
+    # after a live API test passes; failures here never block generation.
+    check_and_upgrade_model(AGNES_API_KEY, skip_check=args.dry_run)
     print()
 
     history = load_topic_history()
