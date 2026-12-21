@@ -110,7 +110,8 @@
     "Spring Security 6: JWT Authentication from Scratch",
     "Spring Boot Testing: Unit Tests, Integration Tests, and Testcontainers",
     "Building a CRUD Application with Spring Boot and JPA",
-    "Building a Code Review Assistant with LLMs and Java"
+    "Building a Code Review Assistant with LLMs and Java",
+    "Streaming LLM Responses with Server-Sent Events in Java"
   ],
   "post_dates": []
 }
