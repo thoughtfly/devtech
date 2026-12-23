@@ -112,7 +112,8 @@
     "Building a CRUD Application with Spring Boot and JPA",
     "Building a Code Review Assistant with LLMs and Java",
     "Streaming LLM Responses with Server-Sent Events in Java",
-    "CAP Theorem Explained: Consistency, Availability, Partition Tolerance"
+    "CAP Theorem Explained: Consistency, Availability, Partition Tolerance",
+    "Building Scalable Notification Systems: Architecture Deep Dive"
   ],
   "post_dates": []
 }
