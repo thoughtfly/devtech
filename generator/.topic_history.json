@@ -113,7 +113,8 @@
     "Building a Code Review Assistant with LLMs and Java",
     "Streaming LLM Responses with Server-Sent Events in Java",
     "CAP Theorem Explained: Consistency, Availability, Partition Tolerance",
-    "Building Scalable Notification Systems: Architecture Deep Dive"
+    "Building Scalable Notification Systems: Architecture Deep Dive",
+    "Designing a Real-Time Chat System: Architecture Deep Dive"
   ],
   "post_dates": []
 }
