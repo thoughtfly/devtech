@@ -115,7 +115,8 @@
     "CAP Theorem Explained: Consistency, Availability, Partition Tolerance",
     "Building Scalable Notification Systems: Architecture Deep Dive",
     "Designing a Real-Time Chat System: Architecture Deep Dive",
-    "Outbox Pattern: Reliable Event Publishing from Databases"
+    "Outbox Pattern: Reliable Event Publishing from Databases",
+    "Leader Election in Distributed Systems: Algorithms and Trade-offs"
   ],
   "post_dates": []
 }
